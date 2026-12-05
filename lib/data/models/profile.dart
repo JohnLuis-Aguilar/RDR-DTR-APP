@@ -8,6 +8,7 @@ class Profile {
     this.position,
     this.department,
     this.isActive = true,
+    this.avatarPath,
   });
 
   final String id;
@@ -18,6 +19,7 @@ class Profile {
   final String? position;
   final String? department;
   final bool isActive;
+  final String? avatarPath;
 
   bool get isAdmin => role == 'admin';
 
@@ -49,6 +51,7 @@ class Profile {
       position: map['position'] as String?,
       department: map['department'] as String?,
       isActive: (map['is_active'] as bool?) ?? true,
+      avatarPath: map['avatar_path'] as String?,
     );
   }
 
@@ -60,6 +63,7 @@ class Profile {
     String? position,
     String? department,
     bool? isActive,
+    String? avatarPath,
   }) {
     return Profile(
       id: id,
@@ -70,6 +74,7 @@ class Profile {
       position: position ?? this.position,
       department: department ?? this.department,
       isActive: isActive ?? this.isActive,
+      avatarPath: avatarPath ?? this.avatarPath,
     );
   }
 }

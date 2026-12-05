@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
@@ -6,16 +7,31 @@ import '../../core/widgets/app_card.dart';
 import '../../core/widgets/primary_button.dart';
 import '../../data/models/cutoff.dart';
 import '../../data/models/profile.dart';
+import '../../data/providers.dart';
 
-class EmployeeAvatar extends StatelessWidget {
-  const EmployeeAvatar({super.key, required this.profile, this.size = 38});
+class EmployeeAvatar extends ConsumerWidget {
+  const EmployeeAvatar({
+    super.key,
+    required this.profile,
+    this.size = 38,
+    this.onTap,
+  });
 
   final Profile profile;
   final double size;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return CircleAvatar(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final path = profile.avatarPath;
+    String? url;
+    if (path != null && path.trim().isNotEmpty) {
+      url = ref
+          .watch(avatarUrlProvider(path))
+          .maybeWhen(data: (value) => value, orElse: () => null);
+    }
+
+    final fallback = CircleAvatar(
       radius: size / 2,
       backgroundColor: AppColors.navy900,
       child: Text(
@@ -23,6 +39,31 @@ class EmployeeAvatar extends StatelessWidget {
         style: AppTypography.strong(size: size * 0.32, color: Colors.white),
       ),
     );
+
+    Widget avatar = fallback;
+    if (url != null && url.isNotEmpty) {
+      avatar = ClipOval(
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              fallback,
+              Image.network(
+                url,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) =>
+                    const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (onTap == null) return avatar;
+    return GestureDetector(onTap: onTap, child: avatar);
   }
 }
 

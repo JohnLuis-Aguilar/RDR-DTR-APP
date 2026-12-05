@@ -10,6 +10,7 @@ import '../../core/time/app_time.dart';
 import '../../core/utils/hours.dart';
 import '../../data/models/attendance_record.dart';
 import '../../data/models/cutoff.dart';
+import '../../data/models/leave_request.dart';
 import '../../data/models/profile.dart';
 
 class ExportSummaryRow {
@@ -17,11 +18,13 @@ class ExportSummaryRow {
     required this.profile,
     required this.days,
     required this.total,
+    this.leaveDays = 0,
   });
 
   final Profile profile;
   final int days;
   final Duration total;
+  final int leaveDays;
 }
 
 class _Accumulator {
@@ -29,6 +32,7 @@ class _Accumulator {
 
   final Profile profile;
   int days = 0;
+  int leaveDays = 0;
   Duration total = Duration.zero;
 }
 
@@ -37,8 +41,10 @@ class ExportService {
 
   static List<ExportSummaryRow> buildSummary(
     List<AttendanceRecord> records,
-    List<Profile> employees,
-  ) {
+    List<Profile> employees, {
+    List<LeaveRequest> leaves = const [],
+    Cutoff? cutoff,
+  }) {
     final byId = {for (final employee in employees) employee.id: employee};
     final map = {
       for (final employee in employees) employee.id: _Accumulator(employee),
@@ -53,6 +59,9 @@ class ExportService {
       if (record.timeIn != null) accumulator.days += 1;
       accumulator.total += record.worked;
     }
+    for (final leave in leaves) {
+      map[leave.userId]?.leaveDays += leaveDaysInCutoff(leave, cutoff);
+    }
     final rows =
         map.values
             .map(
@@ -60,6 +69,7 @@ class ExportService {
                 profile: accumulator.profile,
                 days: accumulator.days,
                 total: accumulator.total,
+                leaveDays: accumulator.leaveDays,
               ),
             )
             .toList()
@@ -69,6 +79,28 @@ class ExportService {
             ),
           );
     return rows;
+  }
+
+  static int leaveDaysInCutoff(LeaveRequest leave, Cutoff? cutoff) {
+    var start = AppTime.dateOnly(leave.startDate);
+    var end = AppTime.dateOnly(leave.endDate);
+    if (cutoff != null) {
+      if (cutoff.start.isAfter(start)) start = cutoff.start;
+      if (cutoff.end.isBefore(end)) end = cutoff.end;
+    }
+    if (end.isBefore(start)) return 0;
+    var days = 0;
+    for (
+      var day = start;
+      !day.isAfter(end);
+      day = day.add(const Duration(days: 1))
+    ) {
+      if (day.weekday != DateTime.saturday &&
+          day.weekday != DateTime.sunday) {
+        days++;
+      }
+    }
+    return days;
   }
 
   static List<List<String>> dailyRows(List<AttendanceRecord> records) {
@@ -98,13 +130,21 @@ class ExportService {
   static Uint8List csvBytes({
     required List<AttendanceRecord> records,
     required List<Profile> employees,
+    List<LeaveRequest> leaves = const [],
+    Cutoff? cutoff,
   }) {
-    final summary = buildSummary(records, employees);
+    final summary = buildSummary(
+      records,
+      employees,
+      leaves: leaves,
+      cutoff: cutoff,
+    );
     final rows = <List<dynamic>>[
       [
         'Employee',
         'Code',
         'Days Worked',
+        'Leave Days',
         'Total Hours (decimal)',
         'Total Hours (h:mm)',
       ],
@@ -113,6 +153,7 @@ class ExportService {
           row.profile.fullName,
           row.profile.employeeCode,
           row.days,
+          row.leaveDays,
           decimalHours(row.total),
           formatHours(row.total),
         ],
@@ -124,16 +165,25 @@ class ExportService {
   static Uint8List xlsxBytes({
     required List<AttendanceRecord> records,
     required List<Profile> employees,
+    List<LeaveRequest> leaves = const [],
+    Cutoff? cutoff,
   }) {
-    final summary = buildSummary(records, employees);
+    final summary = buildSummary(
+      records,
+      employees,
+      leaves: leaves,
+      cutoff: cutoff,
+    );
     final excel = Excel.createExcel();
     const summarySheet = 'Summary';
     const dailySheet = 'Daily';
+    const leaveSheet = 'Leave';
 
     excel.appendRow(summarySheet, [
       TextCellValue('Employee'),
       TextCellValue('Code'),
       TextCellValue('Days Worked'),
+      TextCellValue('Leave Days'),
       TextCellValue('Total Hours (decimal)'),
       TextCellValue('Total Hours (h:mm)'),
     ]);
@@ -142,6 +192,7 @@ class ExportService {
         TextCellValue(row.profile.fullName),
         TextCellValue(row.profile.employeeCode),
         IntCellValue(row.days),
+        IntCellValue(row.leaveDays),
         DoubleCellValue(double.tryParse(decimalHours(row.total)) ?? 0),
         TextCellValue(formatHours(row.total)),
       ]);
@@ -172,10 +223,32 @@ class ExportService {
       ]);
     }
 
+    excel.appendRow(leaveSheet, [
+      TextCellValue('Employee'),
+      TextCellValue('Code'),
+      TextCellValue('Start'),
+      TextCellValue('End'),
+      TextCellValue('Leave Days'),
+      TextCellValue('Reason'),
+      TextCellValue('Note'),
+    ]);
+    for (final leave in leaves) {
+      excel.appendRow(leaveSheet, [
+        TextCellValue(leave.profile?.fullName ?? 'Unknown'),
+        TextCellValue(leave.profile?.employeeCode ?? ''),
+        TextCellValue(DateFormat('yyyy-MM-dd').format(leave.startDate)),
+        TextCellValue(DateFormat('yyyy-MM-dd').format(leave.endDate)),
+        IntCellValue(leaveDaysInCutoff(leave, cutoff)),
+        TextCellValue(leave.reasonLabel),
+        TextCellValue(leave.note ?? ''),
+      ]);
+    }
+
     final defaultSheet = excel.getDefaultSheet();
     if (defaultSheet != null &&
         defaultSheet != summarySheet &&
-        defaultSheet != dailySheet) {
+        defaultSheet != dailySheet &&
+        defaultSheet != leaveSheet) {
       excel.delete(defaultSheet);
     }
 

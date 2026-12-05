@@ -155,11 +155,21 @@ class _StatsGrid extends StatelessWidget {
             SizedBox(
               width: width,
               child: StatTile(
+                label: 'On leave',
+                value: '${data.onLeave}',
+                icon: Icons.beach_access_outlined,
+                color: AppColors.royal600,
+                hint: 'Approved leave today',
+              ),
+            ),
+            SizedBox(
+              width: width,
+              child: StatTile(
                 label: 'Absent',
                 value: '${data.absent}',
                 icon: Icons.person_off_outlined,
                 color: AppColors.danger,
-                hint: 'No clock-in',
+                hint: 'No clock-in, not on leave',
               ),
             ),
           ],

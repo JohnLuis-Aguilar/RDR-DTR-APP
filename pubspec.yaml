@@ -41,6 +41,9 @@ dependencies:
   excel: ^4.0.6
   file_saver: ^0.7.0
   google_fonts: ^9.0.0
+  flutter_local_notifications: ^23.0.4
+  timezone: ^0.11.2
+  image_picker: ^1.2.4
 
 dev_dependencies:
   flutter_test:

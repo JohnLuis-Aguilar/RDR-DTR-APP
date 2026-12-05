@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/config/app_config.dart';
+import 'core/notifications/notification_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_typography.dart';
@@ -23,6 +24,7 @@ Future<void> main() async {
       publishableKey: AppConfig.supabaseKey,
     );
   }
+  await NotificationService.instance.initialize();
   runApp(const ProviderScope(child: RdrDtrApp()));
 }
 

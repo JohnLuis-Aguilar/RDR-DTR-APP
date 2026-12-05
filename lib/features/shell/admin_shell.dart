@@ -8,6 +8,7 @@ import '../../data/providers.dart';
 import '../admin/attendance_screen.dart';
 import '../admin/dashboard_screen.dart';
 import '../admin/employees_screen.dart';
+import '../admin/leave_screen.dart';
 import '../admin/reports_screen.dart';
 import '../admin/settings_screen.dart';
 
@@ -25,6 +26,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
     'Dashboard',
     'Employees',
     'Attendance',
+    'Leave',
     'Reports',
     'Settings',
   ];
@@ -33,6 +35,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
     AdminDashboardScreen(),
     EmployeesScreen(),
     AdminAttendanceScreen(),
+    AdminLeaveScreen(),
     ReportsScreen(),
     SettingsScreen(),
   ];
@@ -91,6 +94,7 @@ class _Sidebar extends ConsumerWidget {
     (icon: Icons.dashboard_outlined, label: 'Dashboard'),
     (icon: Icons.people_outline, label: 'Employees'),
     (icon: Icons.fact_check_outlined, label: 'Attendance'),
+    (icon: Icons.beach_access_outlined, label: 'Leave'),
     (icon: Icons.bar_chart_outlined, label: 'Reports'),
     (icon: Icons.settings_outlined, label: 'Settings'),
   ];

@@ -12,6 +12,7 @@ import '../../core/widgets/primary_button.dart';
 import '../../core/widgets/section_header.dart';
 import '../../data/models/attendance_record.dart';
 import '../../data/models/cutoff.dart';
+import '../../data/models/leave_request.dart';
 import '../../data/models/profile.dart';
 import '../../data/providers.dart';
 import '../reports/export_service.dart';
@@ -33,6 +34,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   Widget build(BuildContext context) {
     final records = ref.watch(adminAttendanceProvider(_cutoff));
     final employees = ref.watch(employeesProvider);
+    final leaves = ref.watch(adminLeavesForCutoffProvider(_cutoff));
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
@@ -86,7 +88,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               const SizedBox(height: 10),
               Text(
                 'CSV contains cut-off totals per employee. '
-                'Excel adds a daily detail sheet.',
+                'Excel adds daily detail and leave sheets.',
                 style: AppTypography.caption(size: 12),
               ),
               if (records.hasValue)
@@ -104,6 +106,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           cutoff: _cutoff,
           records: records,
           employees: employees,
+          leaves: leaves,
         ),
       ],
     );
@@ -117,6 +120,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     try {
       final records = await ref.read(adminAttendanceProvider(_cutoff).future);
       final employees = await ref.read(employeesProvider.future);
+      final leaves = await ref
+          .read(adminLeavesForCutoffProvider(_cutoff).future);
       final base = ExportService.baseName(_cutoff);
       final path = format == 'csv'
           ? await ExportService.save(
@@ -124,6 +129,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               bytes: ExportService.csvBytes(
                 records: records,
                 employees: employees,
+                leaves: leaves,
+                cutoff: _cutoff,
               ),
               extension: 'csv',
               mimeType: MimeType.csv,
@@ -133,6 +140,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               bytes: ExportService.xlsxBytes(
                 records: records,
                 employees: employees,
+                leaves: leaves,
+                cutoff: _cutoff,
               ),
               extension: 'xlsx',
               mimeType: MimeType.microsoftExcel,
@@ -167,11 +176,13 @@ class _SummaryPreview extends StatelessWidget {
     required this.cutoff,
     required this.records,
     required this.employees,
+    required this.leaves,
   });
 
   final Cutoff cutoff;
   final AsyncValue<List<AttendanceRecord>> records;
   final AsyncValue<List<Profile>> employees;
+  final AsyncValue<List<LeaveRequest>> leaves;
 
   @override
   Widget build(BuildContext context) {
@@ -203,54 +214,74 @@ class _SummaryPreview extends StatelessWidget {
             style: AppTypography.body(size: 13, color: AppColors.danger),
           ),
         ),
-        data: (employeeList) {
-          final summary = ExportService.buildSummary(recordList, employeeList);
-          return AppCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
-                  child: SectionHeader(
-                    title: 'Cut-off summary',
-                    subtitle:
-                        '${cutoff.label} · '
-                        '${recordList.length} daily '
-                        'record${recordList.length == 1 ? '' : 's'}',
-                  ),
-                ),
-                const Divider(),
-                if (summary.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 18),
-                    child: EmptyState(
-                      title: 'Nothing to summarize',
-                      message: 'Add employees and attendance records first.',
-                      icon: Icons.bar_chart_outlined,
+        data: (employeeList) => leaves.when(
+          loading: () => const AppCard(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 30),
+              child: LoadingView(message: 'Loading leave'),
+            ),
+          ),
+          error: (error, _) => AppCard(
+            child: Text(
+              'Could not load leave: '
+              '${error.toString().replaceFirst('Exception: ', '')}',
+              style: AppTypography.body(size: 13, color: AppColors.danger),
+            ),
+          ),
+          data: (leaveList) {
+            final summary = ExportService.buildSummary(
+              recordList,
+              employeeList,
+              leaves: leaveList,
+              cutoff: cutoff,
+            );
+            return AppCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+                    child: SectionHeader(
+                      title: 'Cut-off summary',
+                      subtitle:
+                          '${cutoff.label} · '
+                          '${recordList.length} daily '
+                          'record${recordList.length == 1 ? '' : 's'}',
                     ),
-                  )
-                else ...[
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(20, 10, 20, 10),
-                    child: _SummaryHeader(),
                   ),
                   const Divider(),
-                  for (var i = 0; i < summary.length; i++) ...[
-                    if (i > 0)
-                      const Divider(height: 1, indent: 20, endIndent: 20),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 10,
+                  if (summary.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 18),
+                      child: EmptyState(
+                        title: 'Nothing to summarize',
+                        message: 'Add employees and attendance records first.',
+                        icon: Icons.bar_chart_outlined,
                       ),
-                      child: _SummaryRow(row: summary[i]),
+                    )
+                  else ...[
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(20, 10, 20, 10),
+                      child: _SummaryHeader(),
                     ),
+                    const Divider(),
+                    for (var i = 0; i < summary.length; i++) ...[
+                      if (i > 0)
+                        const Divider(height: 1, indent: 20, endIndent: 20),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 10,
+                        ),
+                        child: _SummaryRow(row: summary[i]),
+                      ),
+                    ],
                   ],
                 ],
-              ],
-            ),
-          );
-        },
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -268,6 +299,10 @@ class _SummaryHeader extends StatelessWidget {
         SizedBox(
           width: 52,
           child: Text('DAYS', textAlign: TextAlign.right, style: style),
+        ),
+        SizedBox(
+          width: 52,
+          child: Text('LEAVE', textAlign: TextAlign.right, style: style),
         ),
         SizedBox(
           width: 92,
@@ -311,6 +346,14 @@ class _SummaryRow extends StatelessWidget {
           width: 52,
           child: Text(
             '${row.days}',
+            textAlign: TextAlign.right,
+            style: AppTypography.number(size: 13),
+          ),
+        ),
+        SizedBox(
+          width: 52,
+          child: Text(
+            '${row.leaveDays}',
             textAlign: TextAlign.right,
             style: AppTypography.number(size: 13),
           ),

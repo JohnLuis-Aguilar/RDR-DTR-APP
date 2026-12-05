@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/notifications/notification_service.dart';
 import '../../data/models/profile.dart';
 import '../../data/repositories/auth_repository.dart';
 
@@ -92,6 +93,7 @@ class AuthController extends StateNotifier<AppAuthState> {
   }
 
   Future<void> signOut() async {
+    await NotificationService.instance.cancelAll();
     await _repository.signOut();
     state = AppAuthState.unauthenticated;
   }

@@ -10,6 +10,7 @@ class DashboardData {
     required this.clockedIn,
     required this.records,
     required this.settings,
+    this.onLeave = 0,
   });
 
   final int headcount;
@@ -19,4 +20,5 @@ class DashboardData {
   final int clockedIn;
   final List<AttendanceRecord> records;
   final AppSettings settings;
+  final int onLeave;
 }

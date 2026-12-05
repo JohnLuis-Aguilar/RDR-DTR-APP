@@ -7,6 +7,7 @@ import '../../core/widgets/app_logo.dart';
 import '../../data/providers.dart';
 import '../employee/clock_screen.dart';
 import '../employee/history_screen.dart';
+import '../employee/leave_screen.dart';
 import '../employee/profile_screen.dart';
 
 class EmployeeShell extends ConsumerStatefulWidget {
@@ -22,11 +23,13 @@ class _EmployeeShellState extends ConsumerState<EmployeeShell> {
   static const _screens = <Widget>[
     ClockScreen(),
     HistoryScreen(),
+    LeaveScreen(),
     ProfileScreen(),
   ];
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(reminderSyncProvider);
     final profile = ref.watch(currentProfileProvider);
     final wide = MediaQuery.sizeOf(context).width >= 600;
     return Scaffold(
@@ -66,6 +69,11 @@ class _EmployeeShellState extends ConsumerState<EmployeeShell> {
             icon: Icon(Icons.history_outlined),
             selectedIcon: Icon(Icons.history, color: AppColors.royal600),
             label: 'History',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.beach_access_outlined),
+            selectedIcon: Icon(Icons.beach_access, color: AppColors.royal600),
+            label: 'Leave',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),
